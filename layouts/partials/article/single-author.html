@@ -1,0 +1,39 @@
+{{ $authorsData := site.Data.authors }}
+{{ $taxonomies := site.Taxonomies.authors }}
+{{ $baseURL := site.BaseURL }}
+{{ $taxonomyLink := 0 }}
+{{ $showAuthor := 0 }}
+{{ $isAuthorBottom := (.Params.showAuthorBottom | default ( site.Params.article.showAuthorBottom | default false)) }}
+
+{{ if not (strings.HasSuffix $baseURL "/") }}
+  {{ $baseURL = delimit (slice $baseURL "/") "" }}
+{{ end }}
+
+{{ if .Params.showAuthor | default (site.Params.article.showAuthor | default true) }}
+  {{ $showAuthor = 1 }}
+  {{ partialCached "author.html" . .Params.tags }}
+{{ end }}
+
+{{ range $author := .Page.Params.authors }}
+  {{ $authorData := index $authorsData $author }}
+  {{- if $authorData -}}
+    {{ range $taxonomyname, $taxonomy := $taxonomies }}
+      {{ if (eq $taxonomyname $author) }}
+        {{ $taxonomyLink = delimit (slice $baseURL "authors/" $author "/") "" }}
+      {{ end }}
+    {{ end }}
+
+    {{ $finalLink := $taxonomyLink }}
+    {{ $currentLang := site.Language.Lang }}
+    {{ if eq site.LanguagePrefix "" }}
+      {{ $finalLink = printf "%sauthors/%s/" $baseURL $author }}
+    {{ else }}
+      {{ $finalLink = printf "%s%s/authors/%s/" $baseURL $currentLang $author }}
+    {{ end }}
+    {{ partialCached "author-extra.html" (dict "context" . "data" $authorData "link" $finalLink) $author }}
+  {{- end -}}
+{{ end }}
+
+{{ if or $taxonomyLink $showAuthor }}
+  <div class="{{ cond $isAuthorBottom "mb-10" "mb-5" }}"></div>
+{{ end }}

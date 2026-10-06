@@ -1,4 +1,4 @@
-{{ $pages := where .Site.RegularPages "Type" "in" .Site.Params.mainSections }}
+{{ $pages := partial "article-pages.html" . }}
 {{ $pages = sort (sort $pages "Lastmod" "desc") "Date" "desc" }}
 {{ $paginator := .Paginate $pages }}
 <div class="w-full article-rail-layout">

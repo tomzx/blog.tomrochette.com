@@ -5,6 +5,8 @@
   <div>
     <a href="{{ $gitRepo }}/commits/{{ $gitBranch }}/{{ $filePath }}" title="View page history on GitHub"><span class="inline-block align-middle">{{ partialCached "icon.html" "history" "history" }}</span> History</a> /
     <a href="{{ $gitRepo }}/edit/{{ $gitBranch }}/{{ $filePath }}/{{ .File.LogicalName }}" title="Edit page on GitHub"><span class="inline-block align-middle">{{ partialCached "icon.html" "edit" "edit" }}</span> Edit</a> /
+    {{ $research := .GetPage "research" }}
+    {{ if and $research (ne $research.RelPermalink .RelPermalink) }}<a href="{{ $research.RelPermalink }}" title="View the research companion page"><span class="inline-block align-middle">{{ partialCached "icon.html" "search" "search" }}</span> Research</a> /{{ end }}
     <a href="/exports/{{ $filePath }}.pdf" title="Download as PDF"><span class="inline-block align-middle">{{ partialCached "icon.html" "picture-as-pdf" "picture-as-pdf" }}</span> PDF</a> /
     <a href="/exports/{{ $filePath }}.epub" title="Download as EPUB"><span class="inline-block align-middle">{{ partialCached "icon.html" "auto-stories" "auto-stories" }}</span> EPUB</a> /
     {{ with .OutputFormats.Get "Markdown" }}<a href="{{ .RelPermalink }}" title="Copy article as Markdown" data-copy-markdown><span class="inline-block align-middle">{{ partialCached "icon.html" "content-copy" "content-copy" }}</span> MD</a>{{ end }}

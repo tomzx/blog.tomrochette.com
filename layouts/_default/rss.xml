@@ -2,7 +2,7 @@
 {{- if .IsHome -}}{{ $pctx = .Site }}{{- end -}}
 {{- $pages := slice -}}
 {{- if $.IsHome -}}
-{{- $pages = where .Site.RegularPages "Type" "in" .Site.Params.mainSections -}}
+{{- $pages = partial "article-pages.html" . -}}
 {{- else if .IsSection -}}
 {{- $pages = $pctx.RegularPages -}}
 {{- else -}}

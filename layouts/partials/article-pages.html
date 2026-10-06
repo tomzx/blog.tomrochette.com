@@ -1,0 +1,5 @@
+{{- /* The article stream: every page whose type is a main section (typically
+       "post"). This covers regular pages and sections that carry that type, such
+       as a page converted from index.md to _index.md. */ -}}
+{{- $pages := where site.Pages "Type" "in" site.Params.mainSections -}}
+{{- return $pages -}}

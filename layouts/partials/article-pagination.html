@@ -1,0 +1,73 @@
+{{ if .Params.showPagination | default (.Site.Params.article.showPagination | default true) }}
+  {{/* Build a shared prev/next chain across the parent's pages: regular pages
+       plus article-like sections (sections with type "post"). This lets a page
+       converted from index.md to _index.md keep navigating with its siblings. */}}
+  {{ $siblings := slice }}
+  {{ range .Parent.Pages }}
+    {{ if or (eq .Kind "page") (and (eq .Kind "section") (eq .Type "post")) }}
+      {{ $siblings = $siblings | append . }}
+    {{ end }}
+  {{ end }}
+  {{ $index := -1 }}
+  {{ range $i, $p := $siblings }}
+    {{ if eq $p.RelPermalink $.RelPermalink }}
+      {{ $index = $i }}
+    {{ end }}
+  {{ end }}
+  {{ $next := false }}
+  {{ $prev := false }}
+  {{ if ge $index 0 }}
+    {{ $prevIdx := add $index 1 }}
+    {{ $nextIdx := sub $index 1 }}
+    {{ if lt $prevIdx (len $siblings) }}
+      {{ $prev = index $siblings $prevIdx }}
+    {{ end }}
+    {{ if ge $nextIdx 0 }}
+      {{ $next = index $siblings $nextIdx }}
+    {{ end }}
+  {{ end }}
+  {{ if .Params.invertPagination | default (.Site.Params.article.invertPagination | default false) }}
+    {{ $tmp := $next }}
+    {{ $next = $prev }}
+    {{ $prev = $tmp }}
+  {{ end }}
+  {{ if or $next $prev }}
+    <div class="pt-8">
+      <hr class="border-dotted border-neutral-300 dark:border-neutral-600">
+      <div class="flex justify-between pt-3">
+        <span class="flex flex-col">
+          {{ if $prev }}
+            <a
+              class="flex text-neutral-700 hover:text-primary-600 dark:text-neutral dark:hover:text-primary-400"
+              href="{{ $prev.RelPermalink }}">
+              <span class="leading-6">
+                <span class="inline-block rtl:rotate-180">&larr;</span>&ensp;{{ $prev.Title | emojify }}
+              </span>
+            </a>
+            {{ if .Params.showDate | default (.Site.Params.article.showDate | default true) }}
+              <span class="ms-6 mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                {{ partial "meta/date.html" $prev.Date }}
+              </span>
+            {{ end }}
+          {{ end }}
+        </span>
+        <span class="flex flex-col items-end">
+          {{ if $next }}
+            <a
+              class="flex text-right text-neutral-700 hover:text-primary-600 dark:text-neutral dark:hover:text-primary-400"
+              href="{{ $next.RelPermalink }}">
+              <span class="leading-6">
+                {{ $next.Title | emojify }}&ensp;<span class="inline-block rtl:rotate-180">&rarr;</span>
+              </span>
+            </a>
+            {{ if .Params.showDate | default (.Site.Params.article.showDate | default true) }}
+              <span class="me-6 mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                {{ partial "meta/date.html" $next.Date }}
+              </span>
+            {{ end }}
+          {{ end }}
+        </span>
+      </div>
+    </div>
+  {{ end }}
+{{ end }}

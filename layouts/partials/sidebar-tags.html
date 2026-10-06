@@ -15,7 +15,7 @@
   <div class="mt-6">
     <h3 class="text-sm font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400 mb-3">Archives</h3>
     <ul class="space-y-1">
-      {{ range (.Site.RegularPages.GroupByDate "2006-01" "desc") }}
+      {{ range ((partial "article-pages.html" .).GroupByDate "2006-01" "desc") }}
         <li class="flex items-center justify-between">
           <a href="/archives/#{{ .Key }}" class="text-sm text-neutral-700 dark:text-neutral-300 hover:text-primary-600 dark:hover:text-primary-400 hover:underline">
             {{ .Key }}

@@ -1,5 +1,5 @@
 {{ define "main" }}
-  {{ $pages := where .Site.RegularPages "Type" "in" .Site.Params.mainSections }}
+  {{ $pages := partial "article-pages.html" . }}
   {{ $yearGroups := $pages.GroupByDate "2006" }}
   {{ $yearGroups = where $yearGroups "Key" ">=" "1970" }}
 
