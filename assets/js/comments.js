@@ -237,7 +237,13 @@
 
   function setPickerOpen(open) {
     state.pickerOpen = Boolean(open);
-    renderReactions();
+    if (reactionsEl) {
+      var addButton = reactionsEl.querySelector('.comments-reaction-add');
+      if (addButton) {
+        addButton.setAttribute('aria-expanded', state.pickerOpen ? 'true' : 'false');
+      }
+    }
+    renderPicker();
   }
 
   function toggleReaction(emoji) {
@@ -494,14 +500,7 @@
     if (!state.pickerOpen) return;
     var target = event.target;
     if (pickerEl && pickerEl.contains(target)) return;
-    if (
-      reactionsEl &&
-      reactionsEl.contains(target) &&
-      target.closest &&
-      target.closest('.comments-reaction-add')
-    ) {
-      return;
-    }
+    if (target && target.closest && target.closest('.comments-reaction-add')) return;
     setPickerOpen(false);
   }
 
