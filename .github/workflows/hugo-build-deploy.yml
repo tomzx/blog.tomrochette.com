@@ -27,8 +27,10 @@ jobs:
 
       - name: Setup Hugo
         run: |
-          gh release download fork-latest --repo tomzxforks/hugo --pattern "hugo-linux-amd64" --output /usr/local/bin/hugo
-          chmod +x /usr/local/bin/hugo
+          mkdir -p /tmp/hugo-release
+          gh release download fork-latest --repo tomzxforks/hugo --pattern "hugo_*_linux-amd64.tar.gz" --dir /tmp/hugo-release
+          tar xzf /tmp/hugo-release/hugo_*_linux-amd64.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/pkg/hugo /usr/local/bin/hugo
           hugo version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
