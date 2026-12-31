@@ -1,0 +1,3 @@
+[comments]
+  apiBase = "http://localhost:8787"
+  maxLength = 2000

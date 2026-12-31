@@ -1,0 +1,32 @@
+name = "blog-comments"
+main = "src/index.js"
+compatibility_date = "2026-05-11"
+workers_dev = true
+
+routes = [
+  { pattern = "comments.tomrochette.com", custom_domain = true }
+]
+
+# Create the database with:
+#   npx wrangler d1 create blog-comments
+# then paste the returned id here and apply the migration with:
+#   npx wrangler d1 migrations apply blog-comments --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "blog-comments"
+database_id = "fbc541df-9baa-4414-80ae-2bc269375fea"
+migrations_dir = "migrations"
+
+[vars]
+SITE_URL = "https://tomrochette.com"
+ALLOWED_ORIGINS = "https://tomrochette.com,https://www.tomrochette.com"
+COMMENT_MAX_LENGTH = "2000"
+
+# Secrets, set with:
+#   npx wrangler secret put APP_SECRET
+#   npx wrangler secret put GITHUB_CLIENT_ID
+#   npx wrangler secret put GITHUB_CLIENT_SECRET
+#   npx wrangler secret put GOOGLE_CLIENT_ID
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
+# Optional callback URL overrides for local development:
+#   GITHUB_CALLBACK_URL, GOOGLE_CALLBACK_URL

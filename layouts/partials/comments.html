@@ -1,16 +1,38 @@
-<script src="https://giscus.app/client.js"
-	data-repo="tomzx/blog.tomrochette.com-content"
-	data-repo-id="MDEwOlJlcG9zaXRvcnkzODU0NzU5NQ=="
-	data-category="General"
-	data-category-id="DIC_kwDOAkwwi84C25eP"
-	data-mapping="pathname"
-	data-strict="1"
-	data-reactions-enabled="1"
-	data-emit-metadata="0"
-	data-input-position="top"
-	data-theme="preferred_color_scheme"
-	data-lang="en"
-	data-loading="lazy"
-	crossorigin="anonymous"
-	async>
-</script>
+{{- $comments := site.Params.comments | default dict -}}
+{{- $apiBase := $comments.apiBase | default "" -}}
+{{- $maxLength := $comments.maxLength | default 2000 -}}
+{{- $commentsJS := resources.Get "js/comments.js" | resources.Minify | resources.Fingerprint "sha512" -}}
+<section
+  id="comments"
+  class="comments"
+  data-comments
+  data-post="{{ .RelPermalink }}"
+  data-api-base="{{ $apiBase }}">
+  <h2 class="comments-title">Comments</h2>
+  <p class="comments-subtitle">Leave a reaction or sign in to join the discussion.</p>
+  <div class="comments-reactions" data-comments-reactions></div>
+  <div class="comments-auth" data-comments-auth></div>
+  <form class="comments-form" data-comments-form hidden>
+    <label class="comments-form-label" for="comments-body">Add a comment</label>
+    <textarea
+      id="comments-body"
+      class="comments-textarea"
+      name="body"
+      rows="4"
+      maxlength="{{ $maxLength }}"
+      placeholder="Write a comment..."
+      data-comments-body
+      required></textarea>
+    <div class="comments-form-actions">
+      <button type="submit" class="comments-submit" data-comments-submit>Post comment</button>
+    </div>
+  </form>
+  <p class="comments-status" data-comments-status role="status" aria-live="polite"></p>
+  <ol class="comments-list" data-comments-list></ol>
+  <noscript><p class="comments-empty">Comments require JavaScript.</p></noscript>
+  <script
+    defer
+    src="{{ $commentsJS.RelPermalink }}"
+    integrity="{{ $commentsJS.Data.Integrity }}"
+    crossorigin="anonymous"></script>
+</section>

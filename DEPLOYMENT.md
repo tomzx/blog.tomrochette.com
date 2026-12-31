@@ -86,6 +86,12 @@ To deploy to Cloudflare Pages:
 2. Set build command: `hugo --minify`
 3. Set output directory: `public`
 
+## Comments Backend
+
+Article comments and emoji reactions are served by a Cloudflare Worker with a D1 database in `comments-worker/`.
+The worker is deployed separately from the Hugo site.
+See [`comments-worker/README.md`](comments-worker/README.md) for the OAuth setup, secrets, D1 migration, and local development workflow.
+
 ## Local Development
 
 ### Installing Hugo

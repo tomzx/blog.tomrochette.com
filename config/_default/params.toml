@@ -102,6 +102,11 @@ forgejoDefaultServer = "https://v11.next.forgejo.org"
   showZenMode = false
   # externalLinkForceNewTab = false # disable to allow external links in the same tab (defaults to true)
 
+[comments]
+  # Base URL of the Cloudflare Worker in comments-worker/.
+  apiBase = "https://comments.tomrochette.com"
+  maxLength = 2000
+
 [list]
   showHero = false
   # heroStyle = "background" # valid options: basic, big, background, thumbAndBackground
