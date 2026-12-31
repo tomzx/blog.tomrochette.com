@@ -25,11 +25,20 @@ const OAUTH_STATE_TTL_SECONDS = 10 * 60;
 const USER_AGENT = 'tomrochette.com-comments';
 
 class HttpError extends Error {
-  constructor(status, code) {
+  constructor(status, code, detail) {
     super(code);
     this.status = status;
     this.code = code;
+    this.detail = detail || null;
   }
+}
+
+function errorBody(error) {
+  const body = { error: error.code };
+  if (error.detail) {
+    body.detail = error.detail;
+  }
+  return body;
 }
 
 function appSecret(env) {
@@ -446,26 +455,35 @@ async function fetchGithubProfile(context, code, request) {
   const { env } = context;
   requireOAuthConfig(env, 'github');
   const redirectUri = callbackUrl(request, env, 'github');
+  const tokenBody = new URLSearchParams({
+    client_id: env.GITHUB_CLIENT_ID,
+    client_secret: env.GITHUB_CLIENT_SECRET,
+    code,
+    redirect_uri: redirectUri,
+  });
   const tokenResponse = await context.fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: {
       Accept: 'application/json',
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
       'User-Agent': USER_AGENT,
     },
-    body: JSON.stringify({
-      client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
-      code,
-      redirect_uri: redirectUri,
-    }),
+    body: tokenBody.toString(),
   });
   if (!tokenResponse.ok) {
-    throw new HttpError(502, 'oauth_failed');
+    console.error('GitHub token exchange failed', { status: tokenResponse.status });
+    throw new HttpError(502, 'oauth_failed', `token_http_${tokenResponse.status}`);
   }
   const tokenData = await tokenResponse.json().catch(() => null);
   if (!tokenData || typeof tokenData.access_token !== 'string') {
-    throw new HttpError(502, 'oauth_failed');
+    const detail = tokenData && typeof tokenData.error === 'string'
+      ? tokenData.error.slice(0, 64)
+      : 'missing_access_token';
+    console.error('GitHub token exchange rejected', {
+      detail,
+      description: tokenData && tokenData.error_description,
+    });
+    throw new HttpError(502, 'oauth_failed', detail);
   }
   const userResponse = await context.fetch('https://api.github.com/user', {
     headers: {
@@ -475,11 +493,13 @@ async function fetchGithubProfile(context, code, request) {
     },
   });
   if (!userResponse.ok) {
-    throw new HttpError(502, 'oauth_failed');
+    console.error('GitHub user fetch failed', { status: userResponse.status });
+    throw new HttpError(502, 'oauth_failed', `user_http_${userResponse.status}`);
   }
   const profile = await userResponse.json().catch(() => null);
   if (!profile || profile.id === undefined || profile.id === null) {
-    throw new HttpError(502, 'oauth_failed');
+    console.error('GitHub user response missing id');
+    throw new HttpError(502, 'oauth_failed', 'missing_user_id');
   }
   return {
     uid: `github:${profile.id}`,
@@ -592,10 +612,13 @@ async function handleOAuthCallback(request, context, provider, cors) {
       : await fetchGoogleProfile(context, code, request);
   } catch (error) {
     if (error instanceof HttpError) {
-      return jsonResponse({ error: error.code }, error.status, cors, [clearStateCookie]);
+      return jsonResponse(errorBody(error), error.status, cors, [clearStateCookie]);
     }
     console.error('OAuth profile fetch failed', error);
-    return jsonResponse({ error: 'oauth_failed' }, 502, cors, [clearStateCookie]);
+    const detail = error && typeof error.message === 'string'
+      ? error.message.slice(0, 120)
+      : 'unexpected_error';
+    return jsonResponse({ error: 'oauth_failed', detail }, 502, cors, [clearStateCookie]);
   }
   const session = {
     uid: profile.uid,
@@ -901,7 +924,7 @@ async function route(request, context, cors) {
 export async function handleRequest(request, env, deps = {}) {
   const context = {
     env,
-    fetch: deps.fetch || globalThis.fetch,
+    fetch: deps.fetch || ((...args) => globalThis.fetch(...args)),
     now: deps.now || Date.now,
   };
   const cors = corsHeaders(request, env);
@@ -912,7 +935,7 @@ export async function handleRequest(request, env, deps = {}) {
     return await route(request, context, cors);
   } catch (error) {
     if (error instanceof HttpError) {
-      return jsonResponse({ error: error.code }, error.status, cors);
+      return jsonResponse(errorBody(error), error.status, cors);
     }
     console.error('comments worker error', error);
     return jsonResponse({ error: 'internal_error' }, 500, cors);

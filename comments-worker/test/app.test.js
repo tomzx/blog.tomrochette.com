@@ -261,11 +261,12 @@ test('GitHub sign-in sets a session, creates a comment, and only the author can 
 
   const tokenCall = fake.calls.find((call) => call.url === 'https://github.com/login/oauth/access_token');
   assert.ok(tokenCall);
-  const tokenBody = JSON.parse(tokenCall.options.body);
-  assert.equal(tokenBody.code, 'github-code');
-  assert.equal(tokenBody.client_id, 'github-client-id');
-  assert.equal(tokenBody.client_secret, 'github-client-secret');
-  assert.equal(tokenBody.redirect_uri, 'https://comments.test/api/auth/github/callback');
+  assert.equal(tokenCall.options.headers['Content-Type'], 'application/x-www-form-urlencoded');
+  const tokenBody = new URLSearchParams(tokenCall.options.body);
+  assert.equal(tokenBody.get('code'), 'github-code');
+  assert.equal(tokenBody.get('client_id'), 'github-client-id');
+  assert.equal(tokenBody.get('client_secret'), 'github-client-secret');
+  assert.equal(tokenBody.get('redirect_uri'), 'https://comments.test/api/auth/github/callback');
   const userCall = fake.calls.find((call) => call.url === 'https://api.github.com/user');
   assert.equal(userCall.options.headers.Authorization, 'Bearer github-access-token');
 
@@ -464,7 +465,31 @@ test('OAuth provider failures and missing configuration return errors', async ()
     deps,
   );
   assert.equal(failed.status, 502);
-  assert.deepEqual(await failed.json(), { error: 'oauth_failed' });
+  assert.deepEqual(await failed.json(), { error: 'oauth_failed', detail: 'token_http_500' });
+
+  const rejectedFetch = makeFetch({
+    githubToken: () => new Response(JSON.stringify({
+      error: 'incorrect_client_credentials',
+      error_description: 'The client_id and/or client_secret passed are incorrect.',
+    }), { status: 200 }),
+  });
+  const rejectedDeps = { fetch: rejectedFetch.fetch, now: () => NOW };
+  const rejectedStart = await handleRequest(makeRequest('/api/auth/github', { origin: null }), env, rejectedDeps);
+  const rejectedState = new URL(rejectedStart.headers.get('Location')).searchParams.get('state');
+  const rejectedCookie = cookieHeaderFromResponse(rejectedStart, 'blog_oauth_state=');
+  const rejected = await handleRequest(
+    makeRequest(`/api/auth/github/callback?code=abc&state=${rejectedState}`, {
+      origin: null,
+      headers: { Cookie: rejectedCookie },
+    }),
+    env,
+    rejectedDeps,
+  );
+  assert.equal(rejected.status, 502);
+  assert.deepEqual(await rejected.json(), {
+    error: 'oauth_failed',
+    detail: 'incorrect_client_credentials',
+  });
 
   const unconfigured = makeEnv({ GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined });
   const startGoogle = await handleRequest(makeRequest('/api/auth/google', { origin: null }), unconfigured, deps);
