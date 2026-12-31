@@ -5,7 +5,7 @@
 // under Cloudflare Workers and in Node's test runner. `handleRequest` takes its
 // dependencies as arguments so tests can replace D1 and fetch.
 
-export const SUGGESTED_EMOJIS = ['👍', '❤️', '😄', '🎉', '🤔'];
+export const SUGGESTED_EMOJIS = ['👍', '👎', '❤️', '😄', '🎉', '🤔'];
 
 const EMOJI_CHAR_PATTERN = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\p{Regional_Indicator}\u200D\uFE0E\uFE0F\u20E3\u{E0020}-\u{E007F}]$/u;
 const EMOJI_STRONG_PATTERN = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
