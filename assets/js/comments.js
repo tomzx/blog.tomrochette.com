@@ -32,6 +32,7 @@
   var bodyEl = root.querySelector('[data-comments-body]');
   var submitEl = root.querySelector('[data-comments-submit]');
   var statusEl = root.querySelector('[data-comments-status]');
+  var reactionStatusEl = root.querySelector('[data-comments-reaction-status]');
 
   var state = {
     user: null,
@@ -139,14 +140,22 @@
     return '';
   }
 
-  function setStatus(message, isError) {
-    if (!statusEl) return;
-    statusEl.textContent = message || '';
+  function updateStatusElement(element, message, isError) {
+    if (!element) return;
+    element.textContent = message || '';
     if (isError) {
-      statusEl.setAttribute('data-state', 'error');
+      element.setAttribute('data-state', 'error');
     } else {
-      statusEl.removeAttribute('data-state');
+      element.removeAttribute('data-state');
     }
+  }
+
+  function setStatus(message, isError) {
+    updateStatusElement(statusEl, message, isError);
+  }
+
+  function setReactionStatus(message, isError) {
+    updateStatusElement(reactionStatusEl, message, isError);
   }
 
   function applyReactions(data) {
@@ -267,15 +276,15 @@
       state.pendingEmoji = null;
       applyReactions(data);
       if (data.counted === false) {
-        setStatus('You already reacted with ' + emoji + '.');
+        setReactionStatus('You already reacted with ' + emoji + '.');
       } else {
-        setStatus('');
+        setReactionStatus('');
       }
       return true;
     } catch (error) {
       state.pendingEmoji = null;
       renderReactions();
-      setStatus(error.message, true);
+      setReactionStatus(error.message, true);
       return false;
     }
   }
@@ -291,11 +300,13 @@
       );
       state.pendingEmoji = null;
       applyReactions(data);
-      setStatus(data.removed === false ? 'That reaction was not recorded.' : 'Removed your ' + emoji + ' reaction.');
+      setReactionStatus(
+        data.removed === false ? 'That reaction was not recorded.' : 'Removed your ' + emoji + ' reaction.'
+      );
     } catch (error) {
       state.pendingEmoji = null;
       renderReactions();
-      setStatus(error.message, true);
+      setReactionStatus(error.message, true);
     }
   }
 
@@ -485,7 +496,7 @@
     event.preventDefault();
     var value = emojiInputEl ? emojiInputEl.value.trim() : '';
     if (!value) {
-      setStatus('Enter an emoji first.', true);
+      setReactionStatus('Enter an emoji first.', true);
       if (emojiInputEl) emojiInputEl.focus();
       return;
     }

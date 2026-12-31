@@ -824,6 +824,10 @@ body {
   color: #fca5a5;
 }
 
+.comments-reaction-status {
+  margin: 0 0 0.75rem;
+}
+
 .comments-list {
   display: flex;
   flex-direction: column;
