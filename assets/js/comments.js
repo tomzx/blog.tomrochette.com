@@ -275,11 +275,7 @@
       });
       state.pendingEmoji = null;
       applyReactions(data);
-      if (data.counted === false) {
-        setReactionStatus('You already reacted with ' + emoji + '.');
-      } else {
-        setReactionStatus('Reacted with ' + emoji + '.');
-      }
+      setReactionStatus('');
       return true;
     } catch (error) {
       state.pendingEmoji = null;
@@ -300,9 +296,7 @@
       );
       state.pendingEmoji = null;
       applyReactions(data);
-      setReactionStatus(
-        data.removed === false ? 'That reaction was not recorded.' : 'Removed your ' + emoji + ' reaction.'
-      );
+      setReactionStatus('');
     } catch (error) {
       state.pendingEmoji = null;
       renderReactions();
@@ -363,7 +357,7 @@
     }
     state.user = null;
     renderAuth();
-    setStatus('Signed out.');
+    setStatus('');
   }
 
   function formatDate(value) {
@@ -453,7 +447,7 @@
         return item !== comment;
       });
       renderComments();
-      setStatus('Comment deleted.');
+      setStatus('');
     } catch (error) {
       setStatus(error.message, true);
     }
@@ -480,7 +474,7 @@
       if (data.comment) state.comments.push(data.comment);
       if (bodyEl) bodyEl.value = '';
       renderComments();
-      setStatus('Comment posted.');
+      setStatus('');
     } catch (error) {
       if (error.status === 401) {
         state.user = null;
