@@ -318,6 +318,20 @@ function requirePost(value) {
   return post;
 }
 
+function emojiGraphemeCount(emoji) {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
+    let count = 0;
+    for (const segment of segmenter.segment(emoji)) {
+      if (segment.segment) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+  return Array.from(emoji).length;
+}
+
 function requireEmoji(value) {
   if (typeof value !== 'string') {
     throw new HttpError(400, 'invalid_emoji');
@@ -326,6 +340,7 @@ function requireEmoji(value) {
   const chars = Array.from(emoji);
   if (
     emoji === '' ||
+    emojiGraphemeCount(emoji) !== 1 ||
     chars.length > 16 ||
     new TextEncoder().encode(emoji).length > 64 ||
     !EMOJI_STRONG_PATTERN.test(emoji) ||
@@ -821,8 +836,12 @@ async function handleCreateReaction(request, context, cors) {
   const createdAt = new Date(context.now()).toISOString();
   const result = await env.DB
     .prepare(
-      `INSERT OR IGNORE INTO reactions (post_slug, emoji, fingerprint, created_at)
-       VALUES (?, ?, ?, ?)`,
+      `INSERT INTO reactions (post_slug, emoji, fingerprint, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (post_slug, fingerprint) DO UPDATE SET
+         emoji = excluded.emoji,
+         created_at = excluded.created_at
+       WHERE reactions.emoji != excluded.emoji`,
     )
     .bind(post, emoji, fingerprint, createdAt)
     .run();

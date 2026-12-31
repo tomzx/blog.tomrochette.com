@@ -4,8 +4,8 @@ A lightweight Cloudflare Worker that stores article comments and anonymous emoji
 
 It replaces giscus.
 Readers sign in with GitHub or Google to post a comment.
-Anyone can leave an emoji reaction without signing in, and the worker records one reaction per reader, emoji, and article.
-A reader can remove their reaction at any time.
+Anyone can leave an emoji reaction without signing in, and the worker records one reaction per reader and article.
+A reader can remove their reaction or replace it with another emoji.
 
 ## What the worker exposes
 
@@ -22,7 +22,7 @@ A reader can remove their reaction at any time.
 | `POST` | `/api/comments` | Adds a comment. Requires a session. Body: `{ "post": "/slug/", "body": "text" }`. |
 | `DELETE` | `/api/comments/<id>` | Deletes the signed-in user's own comment. |
 | `GET` | `/api/reactions?post=<path>` | Returns reaction counts, suggested emojis, and the current reader's reactions. |
-| `POST` | `/api/reactions` | Records a reaction. Accepts any emoji. Body: `{ "post": "/slug/", "emoji": "👍" }`. |
+| `POST` | `/api/reactions` | Records or replaces the reader's reaction. Accepts one emoji. Body: `{ "post": "/slug/", "emoji": "👍" }`. |
 | `DELETE` | `/api/reactions?post=<path>&emoji=<emoji>` | Removes the current reader's reaction. |
 
 `post` is the article path, which matches the `data-post` value that the Hugo comments partial renders from `.RelPermalink`.
@@ -39,9 +39,9 @@ The browser renders them with `textContent`, so the worker stores the text witho
 - `Accept-Language`
 - `X-Visitor-Id`, a random id the page stores in `localStorage`
 
-The fingerprint is stored with the reaction, and `(post_slug, emoji, fingerprint)` is the primary key of the `reactions` table.
+The fingerprint is stored with the reaction, and a unique index on `(post_slug, fingerprint)` allows one reaction per reader and article.
 Repeating the same reaction returns `200` with `counted: false` and does not increment the count.
-A different emoji still counts, so a reader can leave one reaction of each kind per article.
+Posting a different emoji replaces the reader's existing reaction with the new one.
 `DELETE /api/reactions` removes the row for that fingerprint and emoji, which is how the page undoes a reaction on a second click.
 
 This stops accidental repeats and casual vote stuffing.
@@ -49,8 +49,9 @@ It is not a strong identity check: a reader who clears `localStorage`, changes b
 The fingerprint is never returned to the browser.
 
 `SUGGESTED_EMOJIS` in `src/app.js` sets the quick buttons returned as `suggested` and the default grid in the picker.
-The worker accepts any valid emoji sequence for reactions, including flags, skin tones, and joined sequences.
-The page also offers a text field for typing or pasting any emoji.
+The worker accepts any single emoji, including flags, skin tones, and joined sequences.
+It rejects multiple emoji or non-emoji text.
+The page also offers a text field for typing or pasting an emoji.
 
 ## Setup
 

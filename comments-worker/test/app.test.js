@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleRequest, SUGGESTED_EMOJIS } from '../src/app.js';
 
-const SCHEMA = readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
+const MIGRATIONS_DIR = new URL('../migrations/', import.meta.url);
+const SCHEMA = readdirSync(MIGRATIONS_DIR)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) => readFileSync(new URL(name, MIGRATIONS_DIR), 'utf8'))
+  .join('\n');
 const NOW = Date.UTC(2026, 0, 1);
 const ORIGIN = 'https://tomrochette.com';
 const POST = '/posts/hello/';
@@ -605,7 +610,7 @@ test('comment input is validated', async () => {
   assert.equal(wrongMethod.status, 405);
 });
 
-test('anonymous reactions count once per fingerprint and per emoji', async () => {
+test('anonymous reactions keep one reaction per fingerprint and article', async () => {
   const env = makeEnv();
   const deps = { fetch: makeFetch().fetch, now: () => NOW };
 
@@ -665,15 +670,17 @@ test('anonymous reactions count once per fingerprint and per emoji', async () =>
   const secondEmoji = await react('❤️');
   assert.equal(secondEmoji.status, 201);
   const secondState = await secondEmoji.json();
-  assert.equal(secondState.counts['👍'], 1);
+  assert.equal(secondState.counted, true);
+  assert.equal(secondState.counts['👍'], 0);
   assert.equal(secondState.counts['❤️'], 1);
-  assert.deepEqual(secondState.reacted, ['👍', '❤️']);
+  assert.deepEqual(secondState.reacted, ['❤️']);
 
   const differentVisitor = await react('👍', { ...baseHeaders, 'X-Visitor-Id': 'visitor-b' });
   assert.equal(differentVisitor.status, 201);
   const differentVisitorState = await differentVisitor.json();
   assert.equal(differentVisitorState.counted, true);
-  assert.equal(differentVisitorState.counts['👍'], 2);
+  assert.equal(differentVisitorState.counts['👍'], 1);
+  assert.equal(differentVisitorState.counts['❤️'], 1);
   assert.deepEqual(differentVisitorState.reacted, ['👍']);
 
   const differentIp = await react('🎉', { ...baseHeaders, 'CF-Connecting-IP': '203.0.113.11' });
@@ -681,8 +688,10 @@ test('anonymous reactions count once per fingerprint and per emoji', async () =>
   assert.equal((await differentIp.json()).counts['🎉'], 1);
 
   const readAsVisitorA = await (await getReactions()).json();
-  assert.equal(readAsVisitorA.counts['👍'], 2);
-  assert.deepEqual(readAsVisitorA.reacted, ['👍', '❤️']);
+  assert.equal(readAsVisitorA.counts['👍'], 1);
+  assert.equal(readAsVisitorA.counts['❤️'], 1);
+  assert.equal(readAsVisitorA.counts['🎉'], 1);
+  assert.deepEqual(readAsVisitorA.reacted, ['❤️']);
 
   const readAsVisitorB = await (await getReactions({ ...baseHeaders, 'X-Visitor-Id': 'visitor-b' })).json();
   assert.deepEqual(readAsVisitorB.reacted, ['👍']);
@@ -703,7 +712,8 @@ test('anonymous reactions count once per fingerprint and per emoji', async () =>
   assert.deepEqual(await badOrigin.json(), { error: 'origin_not_allowed' });
 
   const countsUnchanged = await (await getReactions()).json();
-  assert.equal(countsUnchanged.counts['👍'], 2);
+  assert.equal(countsUnchanged.counts['👍'], 1);
+  assert.equal(countsUnchanged.counts['❤️'], 1);
   assert.equal(countsUnchanged.counts['🎉'], 1);
 
   const missingPost = await handleRequest(makeRequest('/api/reactions'), env, deps);
@@ -760,43 +770,50 @@ test('reactions accept any emoji and can be removed', async () => {
   assert.deepEqual(familyState.reacted, ['👨‍👩‍👧‍👦']);
   assert.deepEqual(familyState.suggested, SUGGESTED_EMOJIS);
 
-  const flag = await react('🇨🇦');
-  assert.equal(flag.status, 201);
-  assert.equal((await flag.json()).counts['🇨🇦'], 1);
+  const flagResponse = await react('🇨🇦');
+  assert.equal(flagResponse.status, 201);
+  const flagState = await flagResponse.json();
+  assert.equal(flagState.counts['🇨🇦'], 1);
+  assert.equal('👨‍👩‍👧‍👦' in flagState.counts, false);
+  assert.deepEqual(flagState.reacted, ['🇨🇦']);
 
-  const tone = await react('👍🏽');
-  assert.equal(tone.status, 201);
-  assert.equal((await tone.json()).counts['👍🏽'], 1);
+  const toneResponse = await react('👍🏽');
+  assert.equal(toneResponse.status, 201);
+  const toneState = await toneResponse.json();
+  assert.equal(toneState.counts['👍🏽'], 1);
+  assert.equal('🇨🇦' in toneState.counts, false);
+  assert.deepEqual(toneState.reacted, ['👍🏽']);
 
-  for (const invalid of ['', '   ', '123', '😀abc', 'hello world']) {
+  for (const invalid of ['', '   ', '123', '😀abc', 'hello world', '😀😀', '👍❤️', '😀1']) {
     const response = await react(invalid);
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: 'invalid_emoji' });
   }
 
   const beforeRemove = await (await getReactions()).json();
-  assert.equal(beforeRemove.counts['👨‍👩‍👧‍👦'], 1);
-  assert.ok(beforeRemove.reacted.includes('👨‍👩‍👧‍👦'));
+  assert.equal(beforeRemove.counts['👍🏽'], 1);
+  assert.equal('👨‍👩‍👧‍👦' in beforeRemove.counts, false);
+  assert.equal('🇨🇦' in beforeRemove.counts, false);
+  assert.ok(beforeRemove.reacted.includes('👍🏽'));
 
-  const foreignRemove = await (await remove('👨‍👩‍👧‍👦', { ...baseHeaders, 'X-Visitor-Id': 'visitor-b' })).json();
+  const foreignRemove = await (await remove('👍🏽', { ...baseHeaders, 'X-Visitor-Id': 'visitor-b' })).json();
   assert.equal(foreignRemove.removed, false);
-  assert.equal(foreignRemove.counts['👨‍👩‍👧‍👦'], 1);
+  assert.equal(foreignRemove.counts['👍🏽'], 1);
 
-  const removed = await remove('👨‍👩‍👧‍👦');
+  const removed = await remove('👍🏽');
   assert.equal(removed.status, 200);
   const removedState = await removed.json();
   assert.equal(removedState.removed, true);
-  assert.equal('👨‍👩‍👧‍👦' in removedState.counts, false);
-  assert.equal(removedState.reacted.includes('👨‍👩‍👧‍👦'), false);
+  assert.equal('👍🏽' in removedState.counts, false);
+  assert.equal(removedState.reacted.includes('👍🏽'), false);
 
-  const repeatRemove = await remove('👨‍👩‍👧‍👦');
+  const repeatRemove = await remove('👍🏽');
   assert.equal(repeatRemove.status, 200);
   assert.equal((await repeatRemove.json()).removed, false);
 
   const stillThere = await (await getReactions()).json();
-  assert.equal(stillThere.counts['🇨🇦'], 1);
-  assert.equal(stillThere.counts['👍🏽'], 1);
-  assert.equal('👨‍👩‍👧‍👦' in stillThere.counts, false);
+  assert.equal('🇨🇦' in stillThere.counts, false);
+  assert.equal('👍🏽' in stillThere.counts, false);
 
   const missingEmoji = await handleRequest(
     makeRequest(`/api/reactions?post=${encodeURIComponent(POST)}`, { method: 'DELETE', headers: baseHeaders }),

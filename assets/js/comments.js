@@ -72,7 +72,7 @@
       case 'invalid_post':
         return 'This article cannot receive comments.';
       case 'invalid_emoji':
-        return 'Enter a valid emoji.';
+        return 'Enter a single emoji.';
       case 'origin_not_allowed':
         return 'This site is not allowed to post here.';
       case 'server_not_configured':
@@ -278,7 +278,7 @@
       if (data.counted === false) {
         setReactionStatus('You already reacted with ' + emoji + '.');
       } else {
-        setReactionStatus('');
+        setReactionStatus('Reacted with ' + emoji + '.');
       }
       return true;
     } catch (error) {
