@@ -5,8 +5,10 @@
 // under Cloudflare Workers and in Node's test runner. `handleRequest` takes its
 // dependencies as arguments so tests can replace D1 and fetch.
 
-export const ALLOWED_EMOJIS = ['👍', '❤️', '😄', '🎉', '🤔'];
+export const SUGGESTED_EMOJIS = ['👍', '❤️', '😄', '🎉', '🤔'];
 
+const EMOJI_CHAR_PATTERN = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\p{Regional_Indicator}\u200D\uFE0E\uFE0F\u20E3\u{E0020}-\u{E007F}]$/u;
+const EMOJI_STRONG_PATTERN = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
 const DEFAULT_SITE_URL = 'https://tomrochette.com';
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://tomrochette.com',
@@ -308,10 +310,21 @@ function requirePost(value) {
 }
 
 function requireEmoji(value) {
-  if (typeof value !== 'string' || !ALLOWED_EMOJIS.includes(value)) {
+  if (typeof value !== 'string') {
     throw new HttpError(400, 'invalid_emoji');
   }
-  return value;
+  const emoji = value.trim();
+  const chars = Array.from(emoji);
+  if (
+    emoji === '' ||
+    chars.length > 16 ||
+    new TextEncoder().encode(emoji).length > 64 ||
+    !EMOJI_STRONG_PATTERN.test(emoji) ||
+    !chars.every((char) => EMOJI_CHAR_PATTERN.test(char))
+  ) {
+    throw new HttpError(400, 'invalid_emoji');
+  }
+  return emoji;
 }
 
 function validateCommentBody(value, env) {
@@ -709,7 +722,7 @@ async function fingerprintForRequest(request, env) {
 
 async function reactionState(env, post, fingerprint) {
   const counts = {};
-  for (const emoji of ALLOWED_EMOJIS) {
+  for (const emoji of SUGGESTED_EMOJIS) {
     counts[emoji] = 0;
   }
   const countRows = await env.DB
@@ -717,12 +730,13 @@ async function reactionState(env, post, fingerprint) {
       `SELECT emoji, COUNT(*) AS count
        FROM reactions
        WHERE post_slug = ?
-       GROUP BY emoji`,
+       GROUP BY emoji
+       ORDER BY count DESC, emoji ASC`,
     )
     .bind(post)
     .all();
   for (const row of countRows.results || []) {
-    if (Object.prototype.hasOwnProperty.call(counts, row.emoji)) {
+    if (typeof row.emoji === 'string' && row.emoji !== '') {
       const count = Number(row.count);
       counts[row.emoji] = Number.isFinite(count) && count > 0 ? count : 0;
     }
@@ -734,11 +748,17 @@ async function reactionState(env, post, fingerprint) {
       .bind(post, fingerprint)
       .all();
     const mine = new Set((mineRows.results || []).map((row) => row.emoji));
-    reacted = ALLOWED_EMOJIS.filter((emoji) => mine.has(emoji));
+    for (const emoji of SUGGESTED_EMOJIS) {
+      if (mine.has(emoji)) {
+        reacted.push(emoji);
+        mine.delete(emoji);
+      }
+    }
+    reacted = reacted.concat(Array.from(mine).filter((emoji) => typeof emoji === 'string' && emoji !== '').sort());
   }
   return {
     post,
-    available: ALLOWED_EMOJIS,
+    suggested: SUGGESTED_EMOJIS,
     counts,
     reacted,
   };
@@ -750,6 +770,22 @@ async function handleGetReactions(request, context, cors) {
   const fingerprint = await fingerprintForRequest(request, context.env);
   const state = await reactionState(context.env, post, fingerprint);
   return jsonResponse(state, 200, cors);
+}
+
+async function handleDeleteReaction(request, context, cors) {
+  const { env } = context;
+  requireAllowedOrigin(request, env);
+  const url = new URL(request.url);
+  const post = requirePost(url.searchParams.get('post'));
+  const emoji = requireEmoji(url.searchParams.get('emoji'));
+  const fingerprint = await fingerprintForRequest(request, env);
+  const result = await env.DB
+    .prepare('DELETE FROM reactions WHERE post_slug = ? AND emoji = ? AND fingerprint = ?')
+    .bind(post, emoji, fingerprint)
+    .run();
+  const removed = Boolean(result && result.meta && result.meta.changes > 0);
+  const state = await reactionState(env, post, fingerprint);
+  return jsonResponse({ ...state, removed }, 200, cors);
 }
 
 async function handleCreateReaction(request, context, cors) {
@@ -852,6 +888,9 @@ async function route(request, context, cors) {
     }
     if (method === 'POST') {
       return handleCreateReaction(request, context, cors);
+    }
+    if (method === 'DELETE') {
+      return handleDeleteReaction(request, context, cors);
     }
     return jsonResponse({ error: 'method_not_allowed' }, 405, cors);
   }

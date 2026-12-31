@@ -534,6 +534,109 @@ body {
   background-color: rgba(var(--color-primary-400), 0.18);
 }
 
+.comments-reaction-add {
+  color: rgba(var(--color-neutral-600), 1);
+  border-style: dashed;
+}
+
+.dark .comments-reaction-add {
+  color: rgba(var(--color-neutral-300), 1);
+}
+
+.comments-picker {
+  margin: 0.25rem 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(var(--color-neutral-300), 1);
+  border-radius: 0.5rem;
+  background-color: rgba(var(--color-neutral-50), 1);
+}
+
+.dark .comments-picker {
+  border-color: rgba(var(--color-neutral-600), 1);
+  background-color: rgba(var(--color-neutral-700), 1);
+}
+
+.comments-picker-title {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.comments-picker-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.comments-picker-emoji {
+  padding: 0.35rem 0.45rem;
+  font-family: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.comments-picker-emoji:hover:not(:disabled) {
+  background-color: rgba(var(--color-neutral-200), 1);
+}
+
+.comments-picker-emoji:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.dark .comments-picker-emoji:hover:not(:disabled) {
+  background-color: rgba(var(--color-neutral-600), 1);
+}
+
+.comments-picker-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: var(--text-xs);
+  color: rgba(var(--color-neutral-500), 1);
+}
+
+.dark .comments-picker-label {
+  color: rgba(var(--color-neutral-400), 1);
+}
+
+.comments-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.comments-picker-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.35rem 0.6rem;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: inherit;
+  background-color: rgba(var(--color-neutral), 1);
+  border: 1px solid rgba(var(--color-neutral-300), 1);
+  border-radius: 0.375rem;
+}
+
+.comments-picker-input:focus {
+  outline: 2px solid rgba(var(--color-primary-500), 1);
+  outline-offset: 1px;
+}
+
+.dark .comments-picker-input {
+  background-color: rgba(var(--color-neutral-800), 1);
+  border-color: rgba(var(--color-neutral-600), 1);
+}
+
+.comments-picker-submit {
+  flex: none;
+}
+
 .comments-auth {
   display: flex;
   flex-wrap: wrap;

@@ -5,6 +5,7 @@ A lightweight Cloudflare Worker that stores article comments and anonymous emoji
 It replaces giscus.
 Readers sign in with GitHub or Google to post a comment.
 Anyone can leave an emoji reaction without signing in, and the worker records one reaction per reader, emoji, and article.
+A reader can remove their reaction at any time.
 
 ## What the worker exposes
 
@@ -20,8 +21,9 @@ Anyone can leave an emoji reaction without signing in, and the worker records on
 | `GET` | `/api/comments?post=<path>` | Lists comments for an article. |
 | `POST` | `/api/comments` | Adds a comment. Requires a session. Body: `{ "post": "/slug/", "body": "text" }`. |
 | `DELETE` | `/api/comments/<id>` | Deletes the signed-in user's own comment. |
-| `GET` | `/api/reactions?post=<path>` | Returns reaction counts, allowed emojis, and the current reader's reactions. |
-| `POST` | `/api/reactions` | Records a reaction. Body: `{ "post": "/slug/", "emoji": "👍" }`. |
+| `GET` | `/api/reactions?post=<path>` | Returns reaction counts, suggested emojis, and the current reader's reactions. |
+| `POST` | `/api/reactions` | Records a reaction. Accepts any emoji. Body: `{ "post": "/slug/", "emoji": "👍" }`. |
+| `DELETE` | `/api/reactions?post=<path>&emoji=<emoji>` | Removes the current reader's reaction. |
 
 `post` is the article path, which matches the `data-post` value that the Hugo comments partial renders from `.RelPermalink`.
 
@@ -40,13 +42,15 @@ The browser renders them with `textContent`, so the worker stores the text witho
 The fingerprint is stored with the reaction, and `(post_slug, emoji, fingerprint)` is the primary key of the `reactions` table.
 Repeating the same reaction returns `200` with `counted: false` and does not increment the count.
 A different emoji still counts, so a reader can leave one reaction of each kind per article.
+`DELETE /api/reactions` removes the row for that fingerprint and emoji, which is how the page undoes a reaction on a second click.
 
 This stops accidental repeats and casual vote stuffing.
 It is not a strong identity check: a reader who clears `localStorage`, changes browser, or changes network gets a new fingerprint.
 The fingerprint is never returned to the browser.
 
-The allowed emoji set lives in `ALLOWED_EMOJIS` in `src/app.js`.
-The page renders whatever list the worker returns, so changing the constant updates the buttons too.
+`SUGGESTED_EMOJIS` in `src/app.js` sets the quick buttons returned as `suggested` and the default grid in the picker.
+The worker accepts any valid emoji sequence for reactions, including flags, skin tones, and joined sequences.
+The page also offers a text field for typing or pasting any emoji.
 
 ## Setup
 

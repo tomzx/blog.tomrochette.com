@@ -16,7 +16,16 @@
   var post = root.getAttribute('data-post') || location.pathname;
   var visitorId = getVisitorId();
 
+  var EXTRA_PICKER_EMOJIS = [
+    '👀', '🔥', '🚀', '💯', '😂', '😍', '🙌', '👏', '🙏',
+    '💡', '✅', '❌', '🐛', '✨', '🤯', '😢', '🤝', '💬'
+  ];
+
   var reactionsEl = root.querySelector('[data-comments-reactions]');
+  var pickerEl = root.querySelector('[data-comments-picker]');
+  var pickerGridEl = root.querySelector('[data-comments-picker-grid]');
+  var pickerFormEl = root.querySelector('[data-comments-picker-form]');
+  var emojiInputEl = root.querySelector('[data-comments-emoji-input]');
   var authEl = root.querySelector('[data-comments-auth]');
   var listEl = root.querySelector('[data-comments-list]');
   var formEl = root.querySelector('[data-comments-form]');
@@ -27,11 +36,12 @@
   var state = {
     user: null,
     providers: [],
-    available: [],
+    suggested: [],
     counts: {},
     reacted: [],
     comments: [],
-    pendingEmoji: null
+    pendingEmoji: null,
+    pickerOpen: false
   };
 
   function getVisitorId() {
@@ -61,7 +71,7 @@
       case 'invalid_post':
         return 'This article cannot receive comments.';
       case 'invalid_emoji':
-        return 'That reaction is not available.';
+        return 'Enter a valid emoji.';
       case 'origin_not_allowed':
         return 'This site is not allowed to post here.';
       case 'server_not_configured':
@@ -140,16 +150,32 @@
   }
 
   function applyReactions(data) {
-    state.available = Array.isArray(data.available) ? data.available.slice() : [];
+    state.suggested = Array.isArray(data.suggested) ? data.suggested.slice() : [];
     state.counts = data.counts && typeof data.counts === 'object' ? data.counts : {};
     state.reacted = Array.isArray(data.reacted) ? data.reacted.slice() : [];
     renderReactions();
   }
 
+  function reactionEmojis() {
+    var list = [];
+    var seen = {};
+    function add(emoji) {
+      if (typeof emoji !== 'string' || !emoji || seen[emoji]) return;
+      seen[emoji] = true;
+      list.push(emoji);
+    }
+    state.suggested.forEach(add);
+    Object.keys(state.counts).forEach(function (emoji) {
+      if ((state.counts[emoji] || 0) > 0) add(emoji);
+    });
+    state.reacted.forEach(add);
+    return list;
+  }
+
   function renderReactions() {
     if (!reactionsEl) return;
     clearNode(reactionsEl);
-    state.available.forEach(function (emoji) {
+    reactionEmojis().forEach(function (emoji) {
       var count = state.counts[emoji] || 0;
       var pressed = state.reacted.indexOf(emoji) !== -1;
       var button = createElement('button', 'comments-reaction');
@@ -157,7 +183,8 @@
       button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
       button.setAttribute(
         'aria-label',
-        'React with ' + emoji + ', ' + count + (count === 1 ? ' reaction' : ' reactions')
+        (pressed ? 'Remove your ' : 'React with ') + emoji + ', ' + count +
+          (count === 1 ? ' reaction' : ' reactions')
       );
       button.disabled = state.pendingEmoji !== null;
       var emojiSpan = createElement('span', 'comments-reaction-emoji', emoji);
@@ -167,14 +194,63 @@
       button.appendChild(emojiSpan);
       button.appendChild(countSpan);
       button.addEventListener('click', function () {
-        react(emoji);
+        toggleReaction(emoji);
       });
       reactionsEl.appendChild(button);
     });
+    var addButton = createElement('button', 'comments-reaction comments-reaction-add', '+ Add');
+    addButton.type = 'button';
+    addButton.setAttribute('aria-label', 'Add a reaction');
+    addButton.setAttribute('aria-expanded', state.pickerOpen ? 'true' : 'false');
+    addButton.disabled = state.pendingEmoji !== null;
+    addButton.addEventListener('click', function () {
+      setPickerOpen(!state.pickerOpen);
+    });
+    reactionsEl.appendChild(addButton);
+    renderPicker();
   }
 
-  async function react(emoji) {
+  function renderPicker() {
+    if (!pickerEl) return;
+    pickerEl.hidden = !state.pickerOpen;
+    if (!pickerGridEl) return;
+    clearNode(pickerGridEl);
+    var seen = {};
+    var emojis = [];
+    state.suggested.concat(EXTRA_PICKER_EMOJIS).forEach(function (emoji) {
+      if (seen[emoji]) return;
+      seen[emoji] = true;
+      emojis.push(emoji);
+    });
+    emojis.forEach(function (emoji) {
+      var button = createElement('button', 'comments-picker-emoji', emoji);
+      button.type = 'button';
+      button.setAttribute('aria-label', 'React with ' + emoji);
+      button.disabled = state.pendingEmoji !== null;
+      button.addEventListener('click', async function () {
+        var ok = await addReaction(emoji);
+        if (ok) setPickerOpen(false);
+      });
+      pickerGridEl.appendChild(button);
+    });
+  }
+
+  function setPickerOpen(open) {
+    state.pickerOpen = Boolean(open);
+    renderReactions();
+  }
+
+  function toggleReaction(emoji) {
     if (state.pendingEmoji !== null) return;
+    if (state.reacted.indexOf(emoji) !== -1) {
+      removeReaction(emoji);
+    } else {
+      addReaction(emoji);
+    }
+  }
+
+  async function addReaction(emoji) {
+    if (state.pendingEmoji !== null) return false;
     state.pendingEmoji = emoji;
     renderReactions();
     try {
@@ -185,10 +261,31 @@
       state.pendingEmoji = null;
       applyReactions(data);
       if (data.counted === false) {
-        setStatus('Your ' + emoji + ' reaction was already recorded.');
+        setStatus('You already reacted with ' + emoji + '.');
       } else {
         setStatus('');
       }
+      return true;
+    } catch (error) {
+      state.pendingEmoji = null;
+      renderReactions();
+      setStatus(error.message, true);
+      return false;
+    }
+  }
+
+  async function removeReaction(emoji) {
+    if (state.pendingEmoji !== null) return;
+    state.pendingEmoji = emoji;
+    renderReactions();
+    try {
+      var data = await request(
+        '/api/reactions?post=' + encodeURIComponent(post) + '&emoji=' + encodeURIComponent(emoji),
+        { method: 'DELETE' }
+      );
+      state.pendingEmoji = null;
+      applyReactions(data);
+      setStatus(data.removed === false ? 'That reaction was not recorded.' : 'Removed your ' + emoji + ' reaction.');
     } catch (error) {
       state.pendingEmoji = null;
       renderReactions();
@@ -378,6 +475,40 @@
     }
   }
 
+  async function submitCustomReaction(event) {
+    event.preventDefault();
+    var value = emojiInputEl ? emojiInputEl.value.trim() : '';
+    if (!value) {
+      setStatus('Enter an emoji first.', true);
+      if (emojiInputEl) emojiInputEl.focus();
+      return;
+    }
+    var ok = await addReaction(value);
+    if (ok) {
+      if (emojiInputEl) emojiInputEl.value = '';
+      setPickerOpen(false);
+    }
+  }
+
+  function handleOutsideClick(event) {
+    if (!state.pickerOpen) return;
+    var target = event.target;
+    if (pickerEl && pickerEl.contains(target)) return;
+    if (
+      reactionsEl &&
+      reactionsEl.contains(target) &&
+      target.closest &&
+      target.closest('.comments-reaction-add')
+    ) {
+      return;
+    }
+    setPickerOpen(false);
+  }
+
+  function handleKeydown(event) {
+    if (event.key === 'Escape' && state.pickerOpen) setPickerOpen(false);
+  }
+
   async function load() {
     setStatus('Loading comments...');
     try {
@@ -400,5 +531,8 @@
   }
 
   if (formEl) formEl.addEventListener('submit', submitComment);
+  if (pickerFormEl) pickerFormEl.addEventListener('submit', submitCustomReaction);
+  document.addEventListener('click', handleOutsideClick);
+  document.addEventListener('keydown', handleKeydown);
   load();
 })();

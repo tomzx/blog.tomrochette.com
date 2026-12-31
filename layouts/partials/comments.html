@@ -11,6 +11,25 @@
   <h2 class="comments-title">Comments</h2>
   <p class="comments-subtitle">Leave a reaction or sign in to join the discussion.</p>
   <div class="comments-reactions" data-comments-reactions></div>
+  <div class="comments-picker" data-comments-picker hidden>
+    <p class="comments-picker-title">Pick a reaction</p>
+    <div class="comments-picker-grid" data-comments-picker-grid></div>
+    <form class="comments-picker-form" data-comments-picker-form>
+      <label class="comments-picker-label" for="comments-emoji">Or enter any emoji</label>
+      <div class="comments-picker-row">
+        <input
+          id="comments-emoji"
+          class="comments-picker-input"
+          data-comments-emoji-input
+          type="text"
+          maxlength="32"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Type or paste an emoji">
+        <button type="submit" class="comments-submit comments-picker-submit">React</button>
+      </div>
+    </form>
+  </div>
   <div class="comments-auth" data-comments-auth></div>
   <form class="comments-form" data-comments-form hidden>
     <label class="comments-form-label" for="comments-body">Add a comment</label>
