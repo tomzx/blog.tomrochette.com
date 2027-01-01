@@ -7,21 +7,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
   <meta name="theme-color">
+  {{/* The icon licence asks for credit in the pages that use the icons. A meta tag survives minification. */}}
+  <meta name="icon-attribution" content="Icons from Font Awesome Free (https://fontawesome.com), licence CC BY 4.0 (https://fontawesome.com/license/free)">
 
   {{/* Title */}}
   {{ if .IsHome }}
     <title>{{ .Site.Title | emojify }}</title>
     <meta name="title" content="{{ .Site.Title | emojify }}">
   {{ else }}
-    <title>{{ .Title | plainify | emojify }} &middot; {{ .Site.Title | emojify }}</title>
-    <meta name="title" content="{{ .Title | plainify | emojify }} &middot; {{ .Site.Title | emojify }}">
+    {{ $pageTitle := .Params.seoTitle | default .Title }}
+    {{ if .Site.Params.seo.disableTitleSuffix | default false }}
+      <title>{{ $pageTitle | plainify | emojify }}</title>
+      <meta name="title" content="{{ $pageTitle | plainify | emojify }}">
+    {{ else }}
+      <title>{{ $pageTitle | plainify | emojify }} &middot; {{ .Site.Title | emojify }}</title>
+      <meta name="title" content="{{ $pageTitle | plainify | emojify }} &middot; {{ .Site.Title | emojify }}">
+    {{ end }}
   {{ end }}
 
   {{/* Metadata */}}
   {{ $metaDescriptionOrder := .Site.Params.seo.metaDescriptionOrder | default (slice "summary" "description" "site") }}
   {{ $metaDescriptionSources := dict
-    "summary" .Params.Summary
-    "description" .Params.Description
+    "summary" .RawSummary
+    "description" .Description
     "site" .Site.Params.description
   }}
   {{ $metaDescription := "" }}
@@ -55,6 +63,9 @@
       safeHTML
     }}
   {{ end }}
+  {{ with site.Home.OutputFormats.Get "LLMS" }}
+    <link rel="describedby" href="{{ .RelPermalink }}">
+  {{ end }}
 
   {{/* Me */}}
   {{ with .Site.Params.Author.name }}
@@ -71,17 +82,26 @@
   {{ end }}
 
   {{/* Social */}}
-  {{ template "_internal/opengraph.html" . }}
-  {{ template "_internal/twitter_cards.html" . }}
+  {{ $featureSocialImage := partial "functions/social-image.html" . }}
+  {{ if $featureSocialImage }}
+    {{ $social := printf "%s%s" (partial "opengraph.html" .) (partial "twitter_cards.html" .) }}
+    {{ replaceRE `<meta (property="og:image"|name="twitter:(image|card)")[^>]*>\s*` "" $social | safeHTML }}
+    <meta property="og:image" content="{{ $featureSocialImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ $featureSocialImage }}">
+  {{ else }}
+    {{ template "_internal/opengraph.html" . }}
+    {{ template "_internal/twitter_cards.html" . }}
+  {{ end }}
   {{/* Use defaultSocialImage if feature image does not exist */}}
   {{ $featureImage := "" }}
   {{ $pageImages := .Resources.ByType "image" }}
-  {{ range slice "*featured*" "*cover*" "*thumbnail*" }}
+  {{ range slice "*feature*" "*cover*" "*thumbnail*" }}
     {{ if not $featureImage }}
       {{ $featureImage = $pageImages.GetMatch . }}
     {{ end }}
   {{ end }}
-  {{ if not $featureImage }}
+  {{ if not (or $featureImage $featureSocialImage) }}
     {{ with .Site.Params.defaultSocialImage }}
       {{ $socialImage := "" }}
       {{ if or (strings.HasPrefix . "http:") (strings.HasPrefix . "https:") }}
@@ -136,8 +156,7 @@
   {{ end }}
 
   {{/* JS deferred */}}
-  {{ $hasKatex := .Page.HasShortcode "katex" }}
-  {{ partialCached "head/deferred.html" (dict "site" .Site "katex" $hasKatex) (printf "%s|%t" .Site.Language.Lang $hasKatex) }}
+  {{ partialCached "head/deferred.html" .Site .Site.Language.Lang }}
 
   {{/* Conditional loaded resources */}}
   {{ partial "vendor.html" . }}
@@ -157,7 +176,7 @@
 
   {{/* Analytics */}}
   {{ if hugo.IsProduction }}
-    {{ partialCached "analytics/main.html" .Site .Site.Language.Lang }}
+    {{ partialCached "head/analytics.html" .Site .Site.Language.Lang }}
   {{ end }}
 
   {{/* Extend head - eg. for custom analytics scripts, etc. */}}

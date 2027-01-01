@@ -1,13 +1,16 @@
-{{ $site := .site }}
+{{ $site := . }}
 {{ $alg := $site.Params.fingerprintAlgorithm | default "sha512" }}
 {{ $jsResources := slice }}
 {{ if $site.Params.footer.showScrollToTop | default true }}
   {{ $jsResources = $jsResources | append (resources.Get "js/scroll-to-top.js") }}
 {{ end }}
 {{ if $site.Params.enableSearch | default false }}
-  {{ $fuseRaw := resources.Get "lib/fuse/fuse.min.cjs" }}
-  {{ $fuse := resources.FromString "lib/fuse/fuse.min.js" (replace $fuseRaw.Content "module.exports=" "window.Fuse=") }}
-  {{ $jsResources = $jsResources | append $fuse | append (resources.Get "js/search.js") }}
+  {{ if not (partial "functions/search-client.html" $site) }}
+    {{ $fuseRaw := resources.Get "lib/fuse/fuse.min.cjs" }}
+    {{ $fuse := resources.FromString "lib/fuse/fuse.min.js" (replace $fuseRaw.Content "module.exports=" "window.Fuse=") }}
+    {{ $jsResources = $jsResources | append $fuse }}
+  {{ end }}
+  {{ $jsResources = $jsResources | append (resources.Get "js/search.js") }}
 {{ end }}
 {{ if $site.Params.enableCodeCopy | default false }}
   {{ $jsResources = $jsResources | append (resources.Get "js/code.js") }}
@@ -15,13 +18,15 @@
 {{ if $site.Params.rtl | default false }}
   {{ $jsResources = $jsResources | append (resources.Get "js/rtl.js") }}
 {{ end }}
-{{ if .katex }}
-  {{ $jsResources = $jsResources | append (resources.Get "js/katex-render.js") }}
-{{ end }}
+{{ $jsResources = $jsResources | append (resources.Get "js/katex-render.js") }}
 {{ $jsResources = $jsResources | append (resources.Get "js/menu-a11y.js") }}
+{{ $jsResources = $jsResources | append (resources.Get "js/code-focus.js") }}
 {{ $jsResources = $jsResources | append (resources.Get "js/print-support.js") }}
 {{ $jsResources = $jsResources | append (resources.Get "js/email.js") }}
 {{ if $jsResources }}
+  {{/* For numbers that scripts fill in: the separator, and the digits a number needs to get one */}}
+  {{ $numberSeparator := substr (partial "functions/format-number.html" 11111) 2 1 }}
+  {{ $numberMinDigits := cond (eq (partial "functions/format-number.html" 1111) "1111") 5 4 }}
   {{ $bundleJS := $jsResources | resources.Concat "js/main.bundle.js" | resources.Minify | resources.Fingerprint $alg }}
   <script
     defer
@@ -29,6 +34,17 @@
     id="script-bundle"
     src="{{ $bundleJS.RelPermalink }}"
     integrity="{{ $bundleJS.Data.Integrity }}"
+    data-number-separator="{{ $numberSeparator }}"
+    data-number-min-digits="{{ $numberMinDigits }}"
     data-copy="{{ i18n "code.copy" }}"
     data-copied="{{ i18n "code.copied" }}"></script>
+{{ end }}
+
+{{ if $site.Params.requireConsent | default false }}
+  {{ $jsConsent := resources.Get "js/consent.js" | resources.Minify | resources.Fingerprint $alg }}
+  <script
+    defer
+    type="text/javascript"
+    src="{{ $jsConsent.RelPermalink }}"
+    integrity="{{ $jsConsent.Data.Integrity }}"></script>
 {{ end }}

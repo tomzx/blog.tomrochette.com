@@ -14,14 +14,20 @@
   {{ $cssResources = $cssResources | append (resources.Get "lib/zoom/style.css") }}
 {{ end }}
 {{ $bundleCSS := $cssResources | resources.Concat "css/main.bundle.css" | resources.Minify | resources.Fingerprint $alg }}
-<link
-  type="text/css"
-  rel="stylesheet"
-  href="{{ $bundleCSS.RelPermalink }}"
-  integrity="{{ $bundleCSS.Data.Integrity }}">
+{{ if $site.Params.inlineCSS | default false }}
+  {{/* Trades cross-page caching for one less render-blocking request */}}
+  <style>{{ $bundleCSS.Content | safeCSS }}</style>
+{{ else }}
+  <link
+    type="text/css"
+    rel="stylesheet"
+    href="{{ $bundleCSS.RelPermalink }}"
+    integrity="{{ $bundleCSS.Data.Integrity }}">
+{{ end }}
 
 {{/* JS loaded immediately */}}
-{{ $jsAppearance := resources.Get "js/appearance.js" | resources.ExecuteAsTemplate "js/appearance.js" (dict "Site" $site) | resources.Minify | resources.Fingerprint $alg }}
+{{/* Hugo caches the executed template by target path, and the script contains translated labels: one path per language */}}
+{{ $jsAppearance := resources.Get "js/appearance.js" | resources.ExecuteAsTemplate (printf "js/appearance.%s.js" $site.Language.Lang) (dict "Site" $site) | resources.Minify | resources.Fingerprint $alg }}
 <script
   type="text/javascript"
   src="{{ $jsAppearance.RelPermalink }}"
