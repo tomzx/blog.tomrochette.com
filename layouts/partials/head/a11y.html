@@ -1,0 +1,3 @@
+{{ $alg := .Params.fingerprintAlgorithm | default "sha512" }}
+{{ $jsA11y := resources.Get "js/a11y.js" | resources.Minify | resources.Fingerprint $alg }}
+<script src="{{ $jsA11y.RelPermalink }}" integrity="{{ $jsA11y.Data.Integrity }}"></script>

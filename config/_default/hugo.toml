@@ -59,7 +59,8 @@ enableEmoji = true
   home = ["HTML", "RSS", "JSON"]
   page = ["HTML", "Markdown"]
   section = ["HTML", "Markdown"]
-  #taxonomy = ["HTML"]
+  taxonomy = ["HTML"]
+  term = ["HTML"]
 
 [related]
   threshold = 0

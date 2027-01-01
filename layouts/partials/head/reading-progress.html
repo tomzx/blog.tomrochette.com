@@ -1,0 +1,6 @@
+{{ $alg := .Params.fingerprintAlgorithm | default "sha512" }}
+{{ $jsReadingProgress := resources.Get "js/reading-progress.js" | resources.Minify | resources.Fingerprint $alg }}
+<script
+  type="text/javascript"
+  src="{{ $jsReadingProgress.RelPermalink }}"
+  integrity="{{ $jsReadingProgress.Data.Integrity }}"></script>

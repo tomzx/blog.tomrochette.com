@@ -1,0 +1,34 @@
+{{ $site := .site }}
+{{ $alg := $site.Params.fingerprintAlgorithm | default "sha512" }}
+{{ $jsResources := slice }}
+{{ if $site.Params.footer.showScrollToTop | default true }}
+  {{ $jsResources = $jsResources | append (resources.Get "js/scroll-to-top.js") }}
+{{ end }}
+{{ if $site.Params.enableSearch | default false }}
+  {{ $fuseRaw := resources.Get "lib/fuse/fuse.min.cjs" }}
+  {{ $fuse := resources.FromString "lib/fuse/fuse.min.js" (replace $fuseRaw.Content "module.exports=" "window.Fuse=") }}
+  {{ $jsResources = $jsResources | append $fuse | append (resources.Get "js/search.js") }}
+{{ end }}
+{{ if $site.Params.enableCodeCopy | default false }}
+  {{ $jsResources = $jsResources | append (resources.Get "js/code.js") }}
+{{ end }}
+{{ if $site.Params.rtl | default false }}
+  {{ $jsResources = $jsResources | append (resources.Get "js/rtl.js") }}
+{{ end }}
+{{ if .katex }}
+  {{ $jsResources = $jsResources | append (resources.Get "js/katex-render.js") }}
+{{ end }}
+{{ $jsResources = $jsResources | append (resources.Get "js/menu-a11y.js") }}
+{{ $jsResources = $jsResources | append (resources.Get "js/print-support.js") }}
+{{ $jsResources = $jsResources | append (resources.Get "js/email.js") }}
+{{ if $jsResources }}
+  {{ $bundleJS := $jsResources | resources.Concat "js/main.bundle.js" | resources.Minify | resources.Fingerprint $alg }}
+  <script
+    defer
+    type="text/javascript"
+    id="script-bundle"
+    src="{{ $bundleJS.RelPermalink }}"
+    integrity="{{ $bundleJS.Data.Integrity }}"
+    data-copy="{{ i18n "code.copy" }}"
+    data-copied="{{ i18n "code.copied" }}"></script>
+{{ end }}

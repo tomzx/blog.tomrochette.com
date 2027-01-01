@@ -1,0 +1,14 @@
+{{- /* Build the sibling list and a RelPermalink -> index map once per parent. */ -}}
+{{ $siblings := slice }}
+{{ $indices := newScratch }}
+{{ range .Pages }}
+  {{ if or (eq .Kind "page") (and (eq .Kind "section") (eq .Type "post")) }}
+    {{ $indices.SetInMap "byPermalink" .RelPermalink (len $siblings) }}
+    {{ $siblings = $siblings | append . }}
+  {{ end }}
+{{ end }}
+{{ $byPermalink := $indices.Get "byPermalink" }}
+{{ if not $byPermalink }}
+  {{ $byPermalink = dict }}
+{{ end }}
+{{ return (dict "siblings" $siblings "byPermalink" $byPermalink) }}

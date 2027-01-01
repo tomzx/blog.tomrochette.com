@@ -1,0 +1,6 @@
+{{ $alg := .Params.fingerprintAlgorithm | default "sha512" }}
+{{ $jsZenMode := resources.Get "js/zen-mode.js" | resources.Minify | resources.Fingerprint $alg }}
+<script
+  type="text/javascript"
+  src="{{ $jsZenMode.RelPermalink }}"
+  integrity="{{ $jsZenMode.Data.Integrity }}"></script>
