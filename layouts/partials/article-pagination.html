@@ -2,17 +2,12 @@
   {{/* Build a shared prev/next chain across the parent's pages: regular pages
        plus article-like sections (sections with type "post"). This lets a page
        converted from index.md to _index.md keep navigating with its siblings. */}}
-  {{ $siblings := slice }}
-  {{ range .Parent.Pages }}
-    {{ if or (eq .Kind "page") (and (eq .Kind "section") (eq .Type "post")) }}
-      {{ $siblings = $siblings | append . }}
-    {{ end }}
-  {{ end }}
+  {{ $pagination := partialCached "article-pagination-index.html" .Parent .Parent.Permalink }}
+  {{ $siblings := index $pagination "siblings" }}
+  {{ $byPermalink := index $pagination "byPermalink" }}
   {{ $index := -1 }}
-  {{ range $i, $p := $siblings }}
-    {{ if eq $p.RelPermalink $.RelPermalink }}
-      {{ $index = $i }}
-    {{ end }}
+  {{ if isset $byPermalink $.RelPermalink }}
+    {{ $index = index $byPermalink $.RelPermalink }}
   {{ end }}
   {{ $next := false }}
   {{ $prev := false }}
