@@ -1,6 +1,6 @@
 // Request handling for the blog comments worker.
 //
-// The worker stores comments and anonymous emoji reactions in D1, and signs
+// The worker stores comments and emoji reactions in D1, and signs
 // users in with GitHub or Google OAuth. It is dependency-free so it can run
 // under Cloudflare Workers and in Node's test runner. `handleRequest` takes its
 // dependencies as arguments so tests can replace D1 and fetch.
@@ -758,7 +758,15 @@ async function fingerprintForRequest(request, env) {
     .join('');
 }
 
-async function reactionState(env, post, fingerprint) {
+async function reactionIdentity(request, context) {
+  const session = await readSession(request, context.env, context);
+  if (session) {
+    return `user:${session.uid}`;
+  }
+  return `anon:${await fingerprintForRequest(request, context.env)}`;
+}
+
+async function reactionState(env, post, identity) {
   const counts = {};
   for (const emoji of SUGGESTED_EMOJIS) {
     counts[emoji] = 0;
@@ -780,10 +788,10 @@ async function reactionState(env, post, fingerprint) {
     }
   }
   let reacted = [];
-  if (fingerprint) {
+  if (identity) {
     const mineRows = await env.DB
-      .prepare('SELECT emoji FROM reactions WHERE post_slug = ? AND fingerprint = ?')
-      .bind(post, fingerprint)
+      .prepare('SELECT emoji FROM reactions WHERE post_slug = ? AND identity = ?')
+      .bind(post, identity)
       .all();
     const mine = new Set((mineRows.results || []).map((row) => row.emoji));
     for (const emoji of SUGGESTED_EMOJIS) {
@@ -805,8 +813,8 @@ async function reactionState(env, post, fingerprint) {
 async function handleGetReactions(request, context, cors) {
   const url = new URL(request.url);
   const post = requirePost(url.searchParams.get('post'));
-  const fingerprint = await fingerprintForRequest(request, context.env);
-  const state = await reactionState(context.env, post, fingerprint);
+  const identity = await reactionIdentity(request, context);
+  const state = await reactionState(context.env, post, identity);
   return jsonResponse(state, 200, cors);
 }
 
@@ -816,13 +824,13 @@ async function handleDeleteReaction(request, context, cors) {
   const url = new URL(request.url);
   const post = requirePost(url.searchParams.get('post'));
   const emoji = requireEmoji(url.searchParams.get('emoji'));
-  const fingerprint = await fingerprintForRequest(request, env);
+  const identity = await reactionIdentity(request, context);
   const result = await env.DB
-    .prepare('DELETE FROM reactions WHERE post_slug = ? AND emoji = ? AND fingerprint = ?')
-    .bind(post, emoji, fingerprint)
+    .prepare('DELETE FROM reactions WHERE post_slug = ? AND emoji = ? AND identity = ?')
+    .bind(post, emoji, identity)
     .run();
   const removed = Boolean(result && result.meta && result.meta.changes > 0);
-  const state = await reactionState(env, post, fingerprint);
+  const state = await reactionState(env, post, identity);
   return jsonResponse({ ...state, removed }, 200, cors);
 }
 
@@ -832,21 +840,21 @@ async function handleCreateReaction(request, context, cors) {
   const data = await readJsonBody(request);
   const post = requirePost(data.post);
   const emoji = requireEmoji(data.emoji);
-  const fingerprint = await fingerprintForRequest(request, env);
+  const identity = await reactionIdentity(request, context);
   const createdAt = new Date(context.now()).toISOString();
   const result = await env.DB
     .prepare(
-      `INSERT INTO reactions (post_slug, emoji, fingerprint, created_at)
+      `INSERT INTO reactions (post_slug, emoji, identity, created_at)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT (post_slug, fingerprint) DO UPDATE SET
+       ON CONFLICT (post_slug, identity) DO UPDATE SET
          emoji = excluded.emoji,
          created_at = excluded.created_at
        WHERE reactions.emoji != excluded.emoji`,
     )
-    .bind(post, emoji, fingerprint, createdAt)
+    .bind(post, emoji, identity, createdAt)
     .run();
   const counted = Boolean(result && result.meta && result.meta.changes > 0);
-  const state = await reactionState(env, post, fingerprint);
+  const state = await reactionState(env, post, identity);
   return jsonResponse({ ...state, counted }, counted ? 201 : 200, cors);
 }
 

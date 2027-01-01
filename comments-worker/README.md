@@ -32,19 +32,21 @@ The browser renders them with `textContent`, so the worker stores the text witho
 
 ## How reactions are deduplicated
 
-`POST /api/reactions` computes an HMAC fingerprint from:
+Each reaction row stores an `identity` value.
+For a signed-in reader, the identity is `user:` followed by the account id from the session cookie.
+For an anonymous reader, the identity is `anon:` followed by an HMAC fingerprint computed from:
 
 - `CF-Connecting-IP`
 - `User-Agent`
 - `Accept-Language`
 - `X-Visitor-Id`, a random id the page stores in `localStorage`
 
-The fingerprint is stored with the reaction, and a unique index on `(post_slug, fingerprint)` allows one reaction per reader and article.
+A unique index on `(post_slug, identity)` allows one reaction per reader and article.
 Repeating the same reaction returns `200` with `counted: false` and does not increment the count.
 Posting a different emoji replaces the reader's existing reaction with the new one.
-`DELETE /api/reactions` removes the row for that fingerprint and emoji, which is how the page undoes a reaction on a second click.
+`DELETE /api/reactions` removes the row for that identity and emoji, which is how the page undoes a reaction on a second click.
 
-This stops accidental repeats and casual vote stuffing.
+The fingerprint stops anonymous readers from accidental repeats and casual vote stuffing.
 It is not a strong identity check: a reader who clears `localStorage`, changes browser, or changes network gets a new fingerprint.
 The fingerprint is never returned to the browser.
 

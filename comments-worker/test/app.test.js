@@ -720,6 +720,100 @@ test('anonymous reactions keep one reaction per fingerprint and article', async 
   assert.equal(missingPost.status, 400);
 });
 
+test('signed-in reactions use the account identity instead of the fingerprint', async () => {
+  const env = makeEnv();
+  const deps = { fetch: makeFetch().fetch, now: () => NOW };
+  const login = await loginGithub(env, deps);
+  const baseHeaders = {
+    'CF-Connecting-IP': '203.0.113.15',
+    'User-Agent': 'TestBrowser/1.0',
+    'Accept-Language': 'en-US',
+    'X-Visitor-Id': 'visitor-a',
+  };
+  const authHeaders = { ...baseHeaders, Cookie: login.sessionCookie };
+
+  async function getReactions(headers) {
+    return handleRequest(
+      makeRequest(`/api/reactions?post=${encodeURIComponent(POST)}`, { headers }),
+      env,
+      deps,
+    );
+  }
+
+  async function react(emoji, headers) {
+    return handleRequest(
+      makeRequest('/api/reactions', {
+        method: 'POST',
+        headers,
+        body: { post: POST, emoji },
+      }),
+      env,
+      deps,
+    );
+  }
+
+  async function remove(emoji, headers) {
+    return handleRequest(
+      makeRequest(`/api/reactions?post=${encodeURIComponent(POST)}&emoji=${encodeURIComponent(emoji)}`, {
+        method: 'DELETE',
+        headers,
+      }),
+      env,
+      deps,
+    );
+  }
+
+  const first = await react('👍', authHeaders);
+  assert.equal(first.status, 201);
+  assert.deepEqual((await first.json()).reacted, ['👍']);
+
+  const otherDevice = await react('👍', {
+    ...authHeaders,
+    'CF-Connecting-IP': '203.0.113.99',
+    'User-Agent': 'OtherBrowser/2.0',
+    'X-Visitor-Id': 'visitor-b',
+  });
+  assert.equal(otherDevice.status, 200);
+  const otherDeviceState = await otherDevice.json();
+  assert.equal(otherDeviceState.counted, false);
+  assert.equal(otherDeviceState.counts['👍'], 1);
+
+  const signedInView = await getReactions({
+    ...authHeaders,
+    'CF-Connecting-IP': '203.0.113.99',
+    'X-Visitor-Id': 'visitor-b',
+  });
+  assert.deepEqual((await signedInView.json()).reacted, ['👍']);
+
+  const anonymousView = await getReactions(baseHeaders);
+  const anonymousState = await anonymousView.json();
+  assert.equal(anonymousState.counts['👍'], 1);
+  assert.deepEqual(anonymousState.reacted, []);
+
+  const anonymousReaction = await react('🎉', baseHeaders);
+  assert.equal(anonymousReaction.status, 201);
+  const twoReaders = await (await anonymousReaction.json());
+  assert.equal(twoReaders.counts['👍'], 1);
+  assert.equal(twoReaders.counts['🎉'], 1);
+
+  const replacement = await react('❤️', authHeaders);
+  assert.equal(replacement.status, 201);
+  const replacedState = await replacement.json();
+  assert.equal(replacedState.counts['👍'], 0);
+  assert.equal(replacedState.counts['🎉'], 1);
+  assert.equal(replacedState.counts['❤️'], 1);
+  assert.deepEqual(replacedState.reacted, ['❤️']);
+
+  const foreignRemove = await remove('❤️', baseHeaders);
+  assert.equal((await foreignRemove.json()).removed, false);
+
+  const removed = await remove('❤️', authHeaders);
+  const removedState = await removed.json();
+  assert.equal(removedState.removed, true);
+  assert.equal(removedState.counts['❤️'], 0);
+  assert.deepEqual(removedState.reacted, []);
+});
+
 test('reactions accept any emoji and can be removed', async () => {
   const env = makeEnv();
   const deps = { fetch: makeFetch().fetch, now: () => NOW };
