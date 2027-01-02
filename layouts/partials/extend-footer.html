@@ -48,7 +48,7 @@
       var a = document.createElement('a');
       a.className = 'line-no';
       a.href = '#' + id;
-      a.textContent = n;
+      a.dataset.line = n;
       a.setAttribute('aria-label', 'Link to line ' + n);
       el.insertBefore(a, el.firstChild);
     });

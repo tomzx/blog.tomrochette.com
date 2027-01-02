@@ -79,6 +79,11 @@ body {
   transition: opacity 0.15s ease;
 }
 
+/* Keep the number out of the DOM text so it cannot be picked up in search snippets. */
+.article-content .line-no::before {
+  content: attr(data-line);
+}
+
 .article-content .has-line:hover > .line-no,
 .article-content .has-line:target > .line-no,
 .article-content .has-line:has(:target) > .line-no {
